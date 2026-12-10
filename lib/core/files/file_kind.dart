@@ -19,6 +19,9 @@ enum FileKind {
   /// Text arranged in rows and columns: CSV, TSV.
   delimited,
 
+  /// Apache Parquet columnar data, read from the complete file.
+  parquet,
+
   /// A spreadsheet workbook — `.xlsx`. Read as a table.
   spreadsheet,
 
@@ -94,6 +97,10 @@ enum FileKind {
     if (type.startsWith('video/')) return FileKind.video;
     if (type.startsWith('audio/')) return FileKind.audio;
     if (type == 'application/pdf') return FileKind.pdf;
+    if (type == 'application/vnd.apache.parquet' ||
+        type == 'application/x-parquet') {
+      return FileKind.parquet;
+    }
     if (type == 'text/csv' || type == 'text/tab-separated-values') {
       return FileKind.delimited;
     }
@@ -110,6 +117,7 @@ enum FileKind {
     FileKind.image => 'image',
     FileKind.text => 'text',
     FileKind.delimited => 'table',
+    FileKind.parquet => 'table',
     FileKind.spreadsheet => 'spreadsheet',
     FileKind.document => 'document',
     FileKind.pdf => 'PDF',
@@ -125,6 +133,7 @@ enum FileKind {
     FileKind.image ||
     FileKind.text ||
     FileKind.delimited ||
+    FileKind.parquet ||
     FileKind.spreadsheet ||
     FileKind.document => true,
     FileKind.pdf ||
@@ -141,6 +150,7 @@ enum FileKind {
   /// images degrade gracefully; these do not.
   bool get needsWholeFile => switch (this) {
     FileKind.spreadsheet ||
+    FileKind.parquet ||
     FileKind.document ||
     FileKind.archive => true,
     // A media header is usually at the front, and where it is not the reader
@@ -162,7 +172,7 @@ enum FileKind {
   int get previewByteLimit => switch (this) {
     FileKind.text || FileKind.delimited => 2 << 20,
     FileKind.image => 8 << 20,
-    FileKind.spreadsheet || FileKind.document => 32 << 20,
+    FileKind.spreadsheet || FileKind.document || FileKind.parquet => 32 << 20,
     // Only the head is read, and only to find the metadata boxes in it.
     FileKind.video || FileKind.audio || FileKind.pdf => 4 << 20,
     FileKind.archive || FileKind.binary => 1 << 20,
@@ -179,6 +189,8 @@ enum FileKind {
     // Tables
     'csv': FileKind.delimited,
     'tsv': FileKind.delimited,
+    'parquet': FileKind.parquet,
+    'pq': FileKind.parquet,
     // Office
     'xlsx': FileKind.spreadsheet,
     'xlsm': FileKind.spreadsheet,

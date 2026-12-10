@@ -69,6 +69,7 @@ dependencies:
   dio: ^5.7.0
   http: ^1.2.0
   graphql: ^5.2.0-beta.7
+  dart_duckdb: ^1.4.4
 
   # UI: the whole widget set, plus the Lucide glyphs astryx_ui itself draws with
   # (its own AstryxIconName registry covers 28 semantic names; a database tool

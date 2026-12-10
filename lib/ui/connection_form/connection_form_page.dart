@@ -20,11 +20,13 @@ import 'forms/graphql_form.dart';
 import 'forms/mongo_form.dart';
 import 'forms/mysql_form.dart';
 import 'forms/postgres_form.dart';
+import 'forms/parquet_form.dart';
 import 'forms/redis_form.dart';
 import 'forms/redshift_form.dart';
 import 'forms/rest_form.dart';
 import 'forms/s3_form.dart';
 import 'forms/snowflake_form.dart';
+import 'forms/trino_form.dart';
 import 'forms/sqlite_form.dart';
 import 'forms/vector_form.dart';
 import 'kind_picker.dart';
@@ -124,12 +126,24 @@ class _ConnectionFormPageState extends ConsumerState<ConnectionFormPage> {
     FileAccess.bookmarkKey: ?r.bookmark,
   };
 
+  Map<String, Object?> _parquetConfig(ParquetFormResult r) => {
+    FileAccess.pathKey: r.filePath,
+    FileAccess.bookmarkKey: ?r.bookmark,
+  };
+
   Map<String, Object?> _postgresConfig(PostgresFormResult r) => {
     'host': r.host,
     'port': r.port,
     'database': r.database,
     'username': r.username,
     'sslMode': r.sslMode,
+  };
+
+  Map<String, Object?> _trinoConfig(TrinoFormResult r) => {
+    'url': r.url,
+    'username': r.username,
+    'catalog': r.catalog,
+    'schema': r.schema,
   };
 
   /// Same five fields as Postgres, because it is the same wire protocol. The
@@ -217,9 +231,17 @@ class _ConnectionFormPageState extends ConsumerState<ConnectionFormPage> {
   Future<void> _testSqlite(SqliteFormResult r) =>
       _testRecord(_testStub(DataSourceKind.sqlite, _sqliteConfig(r)), null);
 
+  Future<void> _testParquet(ParquetFormResult r) =>
+      _testRecord(_testStub(DataSourceKind.parquet, _parquetConfig(r)), null);
+
   Future<void> _testPostgres(PostgresFormResult r) => _testRecord(
     _testStub(DataSourceKind.postgres, _postgresConfig(r)),
     ConnectionSecrets(password: r.password),
+  );
+
+  Future<void> _testTrino(TrinoFormResult r) => _testRecord(
+    _testStub(DataSourceKind.trino, _trinoConfig(r)),
+    ConnectionSecrets(password: r.password.isEmpty ? null : r.password),
   );
 
   Future<void> _testRedshift(RedshiftFormResult r) => _testRecord(
@@ -281,6 +303,18 @@ class _ConnectionFormPageState extends ConsumerState<ConnectionFormPage> {
       name: r.name,
       kind: DataSourceKind.sqlite,
       config: _sqliteConfig(r),
+      secretsRef: _secretsRefId,
+    );
+    await ref.read(connectionsProvider.notifier).upsert(record);
+    await _afterSave();
+  }
+
+  Future<void> _saveParquet(ParquetFormResult r) async {
+    final record = ConnectionRecord(
+      id: _recordId,
+      name: r.name,
+      kind: DataSourceKind.parquet,
+      config: _parquetConfig(r),
       secretsRef: _secretsRefId,
     );
     await ref.read(connectionsProvider.notifier).upsert(record);
@@ -513,6 +547,25 @@ class _ConnectionFormPageState extends ConsumerState<ConnectionFormPage> {
     await _afterSave();
   }
 
+  Future<void> _saveTrino(TrinoFormResult r) async {
+    final secretsRef = _secretsRefId;
+    final record = ConnectionRecord(
+      id: _recordId,
+      name: r.name,
+      kind: DataSourceKind.trino,
+      config: _trinoConfig(r),
+      secretsRef: secretsRef,
+    );
+    await ref
+        .read(secretsStoreProvider)
+        .write(
+          secretsRef,
+          ConnectionSecrets(password: r.password.isEmpty ? null : r.password),
+        );
+    await ref.read(connectionsProvider.notifier).upsert(record);
+    await _afterSave();
+  }
+
   Future<void> _saveVector(VectorFormResult r) async {
     final secretsRef = _secretsRefId;
     final record = ConnectionRecord(
@@ -537,6 +590,12 @@ class _ConnectionFormPageState extends ConsumerState<ConnectionFormPage> {
     bookmark: widget.editing!.config[FileAccess.bookmarkKey] as String?,
   );
 
+  ParquetFormResult get _initParquet => ParquetFormResult(
+    name: widget.editing!.name,
+    filePath: _cfgStr(FileAccess.pathKey),
+    bookmark: widget.editing!.config[FileAccess.bookmarkKey] as String?,
+  );
+
   PostgresFormResult get _initPostgres => PostgresFormResult(
     name: widget.editing!.name,
     host: _cfgStr('host', 'localhost'),
@@ -545,6 +604,15 @@ class _ConnectionFormPageState extends ConsumerState<ConnectionFormPage> {
     username: _cfgStr('username', 'postgres'),
     password: _secrets?.password ?? '',
     sslMode: _cfgStr('sslMode', 'require'),
+  );
+
+  TrinoFormResult get _initTrino => TrinoFormResult(
+    name: widget.editing!.name,
+    url: _cfgStr('url'),
+    username: _cfgStr('username'),
+    password: _secrets?.password ?? '',
+    catalog: _cfgStr('catalog', 'system'),
+    schema: _cfgStr('schema', 'runtime'),
   );
 
   RedshiftFormResult get _initRedshift => RedshiftFormResult(
@@ -744,11 +812,23 @@ class _ConnectionFormPageState extends ConsumerState<ConnectionFormPage> {
       onCancel: _cancel,
       initial: _isEdit ? _initSqlite : null,
     ),
+    DataSourceKind.parquet => ParquetForm(
+      onSubmit: _saveParquet,
+      onTest: _testParquet,
+      onCancel: _cancel,
+      initial: _isEdit ? _initParquet : null,
+    ),
     DataSourceKind.postgres => PostgresForm(
       onSubmit: _savePostgres,
       onTest: _testPostgres,
       onCancel: _cancel,
       initial: _isEdit ? _initPostgres : null,
+    ),
+    DataSourceKind.trino => TrinoForm(
+      onSubmit: _saveTrino,
+      onTest: _testTrino,
+      onCancel: _cancel,
+      initial: _isEdit ? _initTrino : null,
     ),
     DataSourceKind.mysql => MysqlForm(
       onSubmit: _saveMysql,

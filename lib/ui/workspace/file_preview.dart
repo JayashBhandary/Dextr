@@ -10,6 +10,7 @@ import '../../core/files/delimited_table.dart';
 import '../../core/files/file_kind.dart';
 import '../../core/files/media_metadata.dart';
 import '../../core/files/ooxml.dart';
+import '../../core/files/parquet_table.dart';
 import '../../core/logger.dart';
 import '../../state/providers.dart';
 import '../widgets/dextr_icons.dart';
@@ -82,8 +83,7 @@ class _FilePreviewDialogState extends ConsumerState<FilePreviewDialog> {
 
   FileEntry? get _entry => widget.entry;
 
-  FileKind get _kind =>
-      _entry == null ? FileKind.binary : FileKind.of(_entry!);
+  FileKind get _kind => _entry == null ? FileKind.binary : FileKind.of(_entry!);
 
   /// Whether the object is known to be bigger than this preview can take.
   ///
@@ -114,10 +114,12 @@ class _FilePreviewDialogState extends ConsumerState<FilePreviewDialog> {
       final data = await widget.read(_kind.previewByteLimit);
       if (!mounted) return;
       final bytes = Uint8List.fromList(data.bytes);
+      final content = await _decode(bytes, truncated: data.truncated);
+      if (!mounted) return;
       setState(() {
         _bytes = bytes;
         _truncated = data.truncated;
-        _content = _decode(bytes, truncated: data.truncated);
+        _content = content;
       });
     } catch (e, stack) {
       log.w('Could not preview ${entry.path}: $e', error: e, stackTrace: stack);
@@ -132,7 +134,7 @@ class _FilePreviewDialogState extends ConsumerState<FilePreviewDialog> {
   /// Synchronous, and capped by [FileKind.previewByteLimit] because of it: this
   /// runs on the UI thread, so the limits are what keep a large workbook from
   /// costing a dropped frame instead of a dropped minute.
-  Object? _decode(Uint8List bytes, {required bool truncated}) {
+  Future<Object?> _decode(Uint8List bytes, {required bool truncated}) async {
     switch (_kind) {
       case FileKind.image:
         return bytes;
@@ -140,6 +142,14 @@ class _FilePreviewDialogState extends ConsumerState<FilePreviewDialog> {
         return _prettyText(utf8.decode(bytes, allowMalformed: true));
       case FileKind.delimited:
         return parseDelimited(utf8.decode(bytes, allowMalformed: true));
+      case FileKind.parquet:
+        final table = await readParquetTable(bytes);
+        return DelimitedTable(
+          columns: table.columns,
+          rows: table.rows,
+          delimiter: table.delimiter,
+          truncated: table.truncated || truncated,
+        );
       case FileKind.document:
         return readDocx(bytes);
       case FileKind.spreadsheet:
@@ -337,10 +347,7 @@ class _FilePreviewDialogState extends ConsumerState<FilePreviewDialog> {
     DelimitedTable(:final columns, :final rows, :final delimiter) =>
       <AstryxMetadataItem>[
         AstryxMetadataItem.text(label: 'Columns', value: '${columns.length}'),
-        AstryxMetadataItem.text(
-          label: 'Rows read',
-          value: '${rows.length}',
-        ),
+        AstryxMetadataItem.text(label: 'Rows read', value: '${rows.length}'),
         AstryxMetadataItem.text(
           label: 'Separator',
           value: switch (delimiter) {
@@ -448,7 +455,9 @@ class _FilePreviewDialogState extends ConsumerState<FilePreviewDialog> {
     // The first row of a spreadsheet is a header in nearly every real file, and
     // treating it as one is what makes the table scannable.
     final header = sheet.rows.isEmpty ? const <String>[] : sheet.rows.first;
-    final body = sheet.rows.length > 1 ? sheet.rows.sublist(1) : const <List<String>>[];
+    final body = sheet.rows.length > 1
+        ? sheet.rows.sublist(1)
+        : const <List<String>>[];
 
     return AstryxVStack(
       gap: AstryxSpacingToken.spacing3,

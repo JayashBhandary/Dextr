@@ -63,7 +63,9 @@ abstract final class DextrIcons {
   /// The icon standing for a whole connection, by backend.
   static IconData forKind(DataSourceKind kind) => switch (kind) {
     DataSourceKind.sqlite => LucideIcons.fileCode,
+    DataSourceKind.parquet => LucideIcons.fileSpreadsheet,
     DataSourceKind.postgres => LucideIcons.database,
+    DataSourceKind.trino => LucideIcons.database,
     DataSourceKind.mysql => LucideIcons.database,
     // The three warehouses read as one family — a stack of stored data — and
     // are told apart by the label beside the glyph rather than by the glyph.
@@ -102,6 +104,7 @@ abstract final class DextrIcons {
     return switch (FileKind.of(entry)) {
       FileKind.image => LucideIcons.image,
       FileKind.delimited => LucideIcons.fileSpreadsheet,
+      FileKind.parquet => LucideIcons.fileSpreadsheet,
       FileKind.spreadsheet => LucideIcons.fileSpreadsheet,
       FileKind.document => LucideIcons.fileText,
       FileKind.pdf => LucideIcons.fileText,

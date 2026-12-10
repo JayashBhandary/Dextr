@@ -26,6 +26,7 @@ const int maxQueryRows = 10000;
 /// nonsense rather than a smaller result.
 bool dialectTakesLimitClause(DataSourceKind kind) => switch (kind) {
   DataSourceKind.sqlite ||
+  DataSourceKind.parquet ||
   DataSourceKind.postgres ||
   DataSourceKind.redshift ||
   DataSourceKind.mysql ||

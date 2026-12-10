@@ -76,7 +76,9 @@ class KindPicker extends StatelessWidget {
 
   static String _describe(DataSourceKind kind) => switch (kind) {
     DataSourceKind.sqlite => 'A single file on this machine',
+    DataSourceKind.parquet => 'A local columnar data file',
     DataSourceKind.postgres => 'Server, schemas, SQL',
+    DataSourceKind.trino => 'Distributed SQL over HTTP',
     DataSourceKind.mysql => 'Server, databases, SQL',
     DataSourceKind.redshift => 'A cluster, over the Postgres protocol',
     DataSourceKind.snowflake => 'Warehouses and databases, over REST',

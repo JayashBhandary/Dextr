@@ -12,7 +12,9 @@ enum Capability {
 
 enum DataSourceKind {
   sqlite,
+  parquet,
   postgres,
+  trino,
   mysql,
 
   /// Amazon Redshift. Its own kind rather than a Postgres connection with a
@@ -51,18 +53,20 @@ enum DataSourceKind {
   vector;
 
   String get label => switch (this) {
-        sqlite => 'SQLite',
-        postgres => 'PostgreSQL',
-        mysql => 'MySQL',
-        redshift => 'Amazon Redshift',
-        snowflake => 'Snowflake',
-        bigquery => 'BigQuery',
-        firestore => 'Firestore',
-        mongo => 'MongoDB',
-        redis => 'Redis',
-        s3 => 'S3 / MinIO',
-        rest => 'REST API',
-        graphql => 'GraphQL API',
-        vector => 'Vector DB',
-      };
+    sqlite => 'SQLite',
+    parquet => 'Parquet file',
+    postgres => 'PostgreSQL',
+    trino => 'Trino',
+    mysql => 'MySQL',
+    redshift => 'Amazon Redshift',
+    snowflake => 'Snowflake',
+    bigquery => 'BigQuery',
+    firestore => 'Firestore',
+    mongo => 'MongoDB',
+    redis => 'Redis',
+    s3 => 'S3 / MinIO',
+    rest => 'REST API',
+    graphql => 'GraphQL API',
+    vector => 'Vector DB',
+  };
 }

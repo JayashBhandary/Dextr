@@ -3,6 +3,8 @@ import '../domain/connection_record.dart';
 import '../domain/connection_secrets.dart';
 import 'bigquery/bigquery_data_source.dart';
 import 'data_source.dart';
+import 'parquet/parquet_data_source.dart';
+import 'trino/trino_data_source.dart';
 import 'firestore/firestore_data_source.dart';
 import 'graphql/graphql_data_source.dart';
 import 'mongo/mongo_data_source.dart';
@@ -16,8 +18,8 @@ import 'snowflake/snowflake_data_source.dart';
 import 'sqlite/sqlite_data_source.dart';
 import 'vector/vector_data_source.dart';
 
-typedef DataSourceFactory = DataSource Function(
-    ConnectionRecord record, ConnectionSecrets? secrets);
+typedef DataSourceFactory =
+    DataSource Function(ConnectionRecord record, ConnectionSecrets? secrets);
 
 class ConnectorRegistry {
   ConnectorRegistry._();
@@ -25,7 +27,10 @@ class ConnectorRegistry {
 
   final Map<DataSourceKind, DataSourceFactory> _factories = {
     DataSourceKind.sqlite: (r, s) => SqliteDataSource(record: r),
-    DataSourceKind.postgres: (r, s) => PostgresDataSource(record: r, secrets: s),
+    DataSourceKind.parquet: (r, s) => ParquetDataSource(record: r),
+    DataSourceKind.postgres: (r, s) =>
+        PostgresDataSource(record: r, secrets: s),
+    DataSourceKind.trino: (r, s) => TrinoDataSource(record: r, secrets: s),
     DataSourceKind.mysql: (r, s) => MysqlDataSource(record: r, secrets: s),
     // Redshift speaks the Postgres wire protocol, so this is a different set
     // of defaults over the same driver rather than a different driver.
@@ -41,8 +46,7 @@ class ConnectorRegistry {
     DataSourceKind.redis: (r, s) => RedisDataSource(record: r, secrets: s),
     DataSourceKind.s3: (r, s) => S3DataSource(record: r, secrets: s),
     DataSourceKind.rest: (r, s) => RestDataSource(record: r, secrets: s),
-    DataSourceKind.graphql: (r, s) =>
-        GraphqlDataSource(record: r, secrets: s),
+    DataSourceKind.graphql: (r, s) => GraphqlDataSource(record: r, secrets: s),
     // One factory for four engines: which of them a record means is `provider`
     // in its config, and the data source picks the backend at connect.
     DataSourceKind.vector: (r, s) => VectorDataSource(record: r, secrets: s),
